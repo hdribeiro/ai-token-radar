@@ -581,6 +581,50 @@ if out.get("monthly"):
         emit(f"monthly_{kind}", abs_rows)
         emit(f"monthly_{kind}_share", share_rows)
 emit("price_landscape", out["price_landscape"]["models"])
+
+# ---------------- per-model price table (every listed text model) ----------------
+use30, share30, rank30 = {}, {}, {}
+if daily:
+    tot30 = window_totals(last_day, 30)
+    by_base = defaultdict(int)
+    for s, t in tot30.items():
+        if s != "other":
+            by_base[s.split(":")[0]] += t
+    grand = sum(tot30.values()) or 1
+    for i, (s, t) in enumerate(sorted(by_base.items(), key=lambda kv: -kv[1]), start=1):
+        use30[s], share30[s], rank30[s] = t / 30, t / grand, i
+model_rows = []
+for m in models:
+    mid = m.get("id", "")
+    if mid.startswith("~") or ":" in mid or mid.startswith("openrouter/"):
+        continue  # aliases, :free/:extended variants, router meta-models
+    outs = (m.get("architecture") or {}).get("output_modalities") or ["text"]
+    if "text" not in outs:
+        continue
+    pin, pout = model_price(m)
+    if pin is None:
+        continue
+    slug = m.get("canonical_slug") or mid
+    md = meta(slug)
+    pr = m.get("pricing") or {}
+    cache = fnum(pr.get("input_cache_read"))
+    free_variant = any(x.get("id") == mid + ":free" for x in models)
+    model_rows.append({
+        "model": md["name"], "id": mid, "lab": md["lab"], "origin": md["origin"],
+        "weights": "open" if md["open"] else ("closed" if md["open"] is False else "unknown"),
+        "input": rnd(pin, 4), "output": rnd(pout, 4), "blended": rnd(blended(pin, pout), 4),
+        "cache_read": rnd(cache * 1e6, 4) if cache is not None else None,
+        "out_in_ratio": rnd(pout / pin, 2) if pin else None,
+        "tiered": bool(pr.get("overrides")), "free_variant": free_variant,
+        "reasoning": "reasoning" in (m.get("supported_parameters") or []),
+        "context_k": round((m.get("context_length") or 0) / 1000) or None,
+        "listed": md["created"],
+        "tokens_per_day_30d": round(use30[slug]) if slug in use30 else None,
+        "share_30d": rnd(share30.get(slug), 5), "usage_rank_30d": rank30.get(slug),
+        "intelligence": md["intelligence"], "coding": md["coding"], "agentic": md["agentic"],
+    })
+model_rows.sort(key=lambda r: (r["usage_rank_30d"] or 10**6, -(r["blended"] or 0)))
+emit("model_prices", model_rows)
 emit("price_quarterly", [{"quarter": q["quarter"], "median_all": q.get("all"), "median_open": q.get("open"),
                           "median_closed": q.get("closed"), "n": q["n"]}
                          for q in out["price_landscape"]["quarterly_median_new_models"]])
