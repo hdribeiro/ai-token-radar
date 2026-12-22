@@ -435,6 +435,8 @@ if aa_pages:
                 "coding": ev.get("artificial_analysis_coding_index"),
                 "in": pin, "out": pout, "blended": rnd(blended(pin, pout)),
                 "release_date": it.get("release_date"),
+                "cost_per_task": fnum(((it.get("artificial_analysis_intelligence_index_cost") or {}).get("cost_per_task") or {}).get("total_cost")),
+                "tok_s": (it.get("performance_v3") or {}).get("mean_output_tokens_per_second"),
             })
 fams = defaultdict(list)
 for r in aa_rows:
@@ -637,6 +639,11 @@ emit("aa_models", [{f: r[f] for f in ("slug", "name", "family", "effort", "mode"
 emit("aa_effort", [{"family": fam, "creator": r["creator"], "effort": r["effort"],
                     "effort_rank": EFFORT_LEVELS.index(r["effort"]), "intelligence": r["intelligence"], "blended": r["blended"]}
                    for fam, v in effort_families.items() for r in v])
+emit("aa_effort_cost", [{"family": fam, "creator": r["creator"], "effort": r["effort"],
+                         "effort_rank": EFFORT_LEVELS.index(r["effort"]), "intelligence": r["intelligence"],
+                         "cost_per_task": r["cost_per_task"], "tok_s": r["tok_s"], "release_date": r["release_date"]}
+                        for fam, v in effort_families.items() for r in v
+                        if r["intelligence"] is not None and r["cost_per_task"]])
 tm = out.get("task_mix") or {}
 emit("task_macro", [{"category": c["label"], "token_share": c["token_share"], "request_share": c["usage_share"]}
                     for c in tm.get("macro_categories", [])])
