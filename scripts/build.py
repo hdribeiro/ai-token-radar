@@ -659,6 +659,21 @@ for r in aa_rows:
                        "effort": r["effort"] or "Standard", "coding_agent": cs, "harness": harness,
                        "intelligence": r["intelligence"], "cost_per_task": r["cost_per_task"],
                        "release_date": r["release_date"]})
+# weights status: OpenRouter's hugging_face_id, matched by AA's permaslug, else by name; unknown stays null
+def _norm(t):
+    return re.sub(r"[^a-z0-9]", "", (t or "").lower())
+
+
+def _family(t):
+    return re.sub(r"\s*\([^)]*\)\s*$", "", t or "").strip()
+
+
+or_by_name = {_norm(m.get("name", "").split(": ", 1)[-1]): m for m in models if ":" not in m.get("id", "")}
+slug_by_family = {_family(it.get("display_name")): (it.get("model_permaslug") or "").split(":")[0]
+                  for it in (((bench_payload or {}).get("intelligence") or {}).get("data", []))}
+for row in value_rows:
+    m = by_slug.get(slug_by_family.get(row["model"])) or or_by_name.get(_norm(row["model"]))
+    row["open"] = bool(m.get("hugging_face_id")) if m else None
 emit("value_bar", value_rows)
 tm = out.get("task_mix") or {}
 emit("task_macro", [{"category": c["label"], "token_share": c["token_share"], "request_share": c["usage_share"]}
