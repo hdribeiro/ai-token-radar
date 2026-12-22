@@ -644,6 +644,22 @@ emit("aa_effort_cost", [{"family": fam, "creator": r["creator"], "effort": r["ef
                          "cost_per_task": r["cost_per_task"], "tok_s": r["tok_s"], "release_date": r["release_date"]}
                         for fam, v in effort_families.items() for r in v
                         if r["intelligence"] is not None and r["cost_per_task"]])
+# ---------------- Cheapest model that clears the bar (coding / agentic) ----------------
+coding_by_name = {}
+if isinstance(bench_payload, dict):
+    for it in (bench_payload.get("intelligence") or {}).get("data", []):
+        if it.get("coding_agent_index") is not None:
+            coding_by_name[it.get("display_name")] = (it["coding_agent_index"], it.get("coding_agent_name"))
+value_rows = []
+for r in aa_rows:
+    cs, harness = coding_by_name.get(r["name"], (None, None))
+    if r["intelligence"] is None and cs is None:
+        continue
+    value_rows.append({"model": r["family"], "variant": r["name"], "creator": r["creator"],
+                       "effort": r["effort"] or "Standard", "coding_agent": cs, "harness": harness,
+                       "intelligence": r["intelligence"], "cost_per_task": r["cost_per_task"],
+                       "release_date": r["release_date"]})
+emit("value_bar", value_rows)
 tm = out.get("task_mix") or {}
 emit("task_macro", [{"category": c["label"], "token_share": c["token_share"], "request_share": c["usage_share"]}
                     for c in tm.get("macro_categories", [])])
